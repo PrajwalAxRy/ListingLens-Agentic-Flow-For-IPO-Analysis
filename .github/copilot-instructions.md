@@ -1,0 +1,24 @@
+# IPO-Analyst-AGI Copilot Instructions
+
+- **Project Goal** Build the IPO-Analyst-AGI multi-agent system that ingests DRHP/RHP PDFs and outputs a Successful / Neutral / Unsuccessful verdict with a 500-word thesis.
+- **Canonical Specs** `blueprint.md` (vision, agent roles, tool APIs) and `IPO_Design_document.md` (technical plan, sample code, YAML schemas) are the source of truth—sync any implementation decisions with them.
+- **Layered Architecture** Follow the six-layer flow: ingestion ➜ chunking ➜ embedding store (ChromaDB) ➜ hybrid hierarchical retriever ➜ specialized agents ➜ orchestrator + reflection.
+- **Module Layout** Target structure (from the design doc): `modules/ingest.py`, `modules/chunking.py`, `modules/embedding.py`, `modules/vector_store.py`, `modules/agents/*.py`, `modules/orchestrator.py`, `modules/reflection.py`, alongside `main.py`, `config.yaml`, and `.env`.
+- **Document Ingestion** Use `pdfplumber` for text, `tabula`/`camelot` for tables; normalize output into JSON with explicit section/tables metadata so chunking and validation stay deterministic.
+- **Chunking Rules** Prefer hierarchical chunking by section headers with semantic overlap (`max_chunk_size≈1000`, `overlap≈100`, tables stored as tagged JSON chunks) as outlined in §4.2 of the design document.
+- **Embeddings & Storage** Default to `sentence-transformers/all-mpnet-base-v2` (or OpenAI `text-embedding-3-large` when APIs allowed); persist embeddings under `./embeddings_cache` and Chroma collections under `./vector_store`.
+- **Retriever Pattern** Implement the two-step filter described in §4.5: first filter by section metadata, then run cosine similarity search (`top_k=10`, `k_per_section=3`) before composing the context payload.
+- **Agent Contracts** Mirror the agents defined in `blueprint.md` (Data_Extractor, Validation, Fundamental_Analyst, Market_Pulse, Risk_Auditor, Review). Keep prompts/tool access aligned with the table in Phase 2.
+- **Tool Interfaces** Provide callable tool wrappers (`query_rhp_vector_db`, `get_peer_company_data`, `search_gmp_and_subscription`, `get_market_sentiment`) so orchestration frameworks (CrewAI/LangChain Graph) can register them.
+- **Reflection Loop** Every agent performs a self-check; the orchestrator re-invokes agents when confidence < threshold; the Review agent produces an assumptions sheet—encode this retry path before adding new capabilities.
+- **Verdict Weighting** Orchestrator must respect the IPO Success Model weights (Market Sentiment 40, Valuation 30, Risk & Offer 20, Fundamentals 10) when combining agent reports.
+- **Execution Workflow** Local MVP runs via `python main.py --pdf ./sample_rhp.pdf --config ./config.yaml`; load secrets from `.env` (e.g., `OPENAI_API_KEY`, `VECTOR_DB_PATH`).
+- **Configuration** Keep runtime knobs in YAML (`chunking`, `embedding`, `retriever`, `reflection`). Use the schemas in §4 with validation to guard against regressions.
+- **Error Handling** Wrap external calls with exponential backoff (2,4,8s). On ingestion failures mark the record partial but do not drop logs; see §6 retry helper.
+- **Logging** Use a shared logger (`IPO_AGI`) and emit INFO for pipeline milestones, WARNING for missing sections/tables, ERROR for retries.
+- **Testing Guidance** Prioritize unit tests for chunking logic, validator rules, and agent prompt formatting; integration tests should cover end-to-end PDF → verdict flow with fixtures.
+- **Extensibility** Future upgrades include multimodal parsing and cloud deployment—design modules to swap embedding models or vector stores without touching agent logic.
+- **When Unsure** Cross-check requirements against both markdown specs; if conflicts arise, ask for clarification before coding.
+- **Data Fixtures** Keep anonymized sample RHP PDFs plus expected JSON outputs under `tests/fixtures/` so regression runs have deterministic baselines.
+- **Coding Style** Favor pure functions inside `modules/` with dependency injection (pass clients/configs) so agents stay testable and orchestration remains declarative.
+- **Deliverables** Each major feature should surface both the structured JSON deliverable and the human-readable thesis to enable downstream auditing and UI integration.
