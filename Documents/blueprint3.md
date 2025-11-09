@@ -1,4 +1,4 @@
-# Final Blueprint: IPO Analyst Multi-Agent System (V1)
+# ListingLens | The Vision: “IPO-Analyst-AGI” (V1)
 
 **Goal:**
 
