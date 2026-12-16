@@ -147,7 +147,6 @@ Design a robust, **event-driven, and scalable infrastructure** capable of handli
 
 ### **Phase 4: Reflection & Feedback**
 
-* This framework remains essential. Our post-mortem of the failed IPO is a perfect example of this loop in action, which led to the creation of the V1 Heuristic Model.
 * The `Review_Agent` checks the `Orchestrator's` thesis for logical consistency and flags any assumptions made.
 
 ---
